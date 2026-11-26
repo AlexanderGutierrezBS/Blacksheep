@@ -1,9 +1,11 @@
 /* =========================================================
-   BLACKSHEEP · Tienda
+   BLACKSHEEP · Tienda · "Navidad con actitud"
    - Trae los productos publicados desde Supabase.
    - Filtros, buscador, ficha de producto y carrito.
    - El pedido se registra en la base (que calcula los precios)
      y se abre WhatsApp con el resumen.
+   - Efectos de temporada: cinta animada, partículas doradas,
+     ondas de luz al tocar y cuenta regresiva a Navidad.
    ========================================================= */
 (function () {
   "use strict";
@@ -17,6 +19,7 @@
   const pesos = (n) => "$" + Math.round(Number(n) || 0).toLocaleString("es-AR");
   const normal = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const sinMovimiento = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const guardarLocal = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } };
   const leerLocal = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
 
@@ -100,15 +103,10 @@
     carrito: leerLocal("bs-carrito", [])
   };
 
-  /* Recorrido de la portada: qué perfume cuenta cada momento y con qué palabras.
-     Para cambiar uno, se cambia su código (el mismo que figura en el panel) y el texto.
-     Si un perfume se queda sin stock o se oculta, su capítulo no se muestra. */
-  const CAPITULOS = [
-    { codigo: "BS-LATTAFA-KHAMRAH-QAHWA", momento: "Para la noche", relato: "Café recién hecho, canela y vainilla. Rinde más cuando baja el sol, y mucho más cuando baja la temperatura." },
-    { codigo: "BS-RASASI-HAWAS-ICE", momento: "Para el calor", relato: "Limón, manzana y un fondo de almizcle limpio. Fresco de verdad, de los que aguantan una siesta pampeana en enero." },
-    { codigo: "BS-RIIFFS-MOMENTO", momento: "Para que pregunten", relato: "Extrait de parfum: más concentrado, más horas en la piel. Es el que te hace repetir el nombre dos veces porque no lo conocían." },
-    { codigo: "BS-LATTAFA-YARA", momento: "Para todos los días", relato: "Vainilla, frutas tropicales y almizcle. Dulce sin empalagar: va a la oficina, a la facultad y al café de las cinco." }
-  ];
+  /* Textos de la cinta animada de arriba. Si hay ofertas activas, se suma
+     un aviso solo, al principio. */
+  const ANUNCIOS = ["Black Sheep Holidays", "Envíos gratis", "Regalá perfumes", "Stock en Santa Rosa"];
+
   const GENEROS = [["Masculino", "Para él"], ["Femenino", "Para ella"], ["Unisex", "Unisex"]];
 
   const ORDEN_CAT = ["Nicho", "Diseñador", "Árabe", "Victoria's Secret", "Indonesia", "Kits", "Cuidado Personal"];
@@ -137,7 +135,8 @@
       pintarGrilla();
       pintarCarrito();
       pintarAnuncios();
-      pintarPortada();
+      pintarPie();
+      $("#ver-ofertas").hidden = !estado.productos.some(ofertaVigente);
     } catch (e) {
       $("#grilla").innerHTML = `<div class="vacio-grilla"><b>No pudimos cargar la tienda</b>Revisá tu conexión y volvé a intentar. (${esc(e.message)})</div>`;
       $("#cuenta").textContent = "";
@@ -147,42 +146,21 @@
   /* Barra de anuncios: si hay ofertas activas, se anuncian solas */
   function pintarAnuncios() {
     const ofertas = estado.productos.filter(ofertaVigente).length;
-    const textos = ["100% originales", "Árabes · Diseñador · Nicho", "Pedidos por WhatsApp", "Santa Rosa · La Pampa"];
-    if (ofertas) textos.unshift(ofertas === 1 ? "1 producto en oferta" : `${ofertas} productos en oferta`);
+    const textos = [...ANUNCIOS];
+    if (ofertas) textos.unshift(ofertas === 1 ? "1 perfume en oferta" : `${ofertas} perfumes en oferta`);
     const tira = textos.map((t) => `<span>${esc(t)}</span>`).join("");
-    $("#anuncios-pista").innerHTML = tira + tira;
+    $("#anuncios-pista").innerHTML = tira.repeat(4);   // repetida para que gire sin cortes
   }
 
-  /* Portada: cifras reales y recorrido por los perfumes destacados */
-  function pintarPortada() {
-    const ps = estado.productos;
-    if (ps.length) {
-      $("#dato-cantidad").textContent = ps.length.toLocaleString("es-AR");
-      $("#dato-casas").textContent = new Set(ps.map((p) => p.marca).filter(Boolean)).size;
-    }
-    $("#recorrido").innerHTML = CAPITULOS.map((c) => {
-      const p = ps.find((x) => x.codigo === c.codigo);
-      if (!p || p.agotado || !p.foto) return "";
-      const f = p.perfil || {};
-      const pr = precioTarjeta(p);
-      const deDia = Number(f.dia) >= Number(f.noche);
-      return `<article class="capitulo">
-        <div class="nicho rev"><img src="${esc(fotoUrl(p.foto))}" alt="${esc((p.marca || "") + " " + p.nombre)}" loading="lazy" width="800" height="1000"></div>
-        <div>
-          <p class="rotulo rev"><b>${esc(c.momento)}</b></p>
-          <h2 class="rev" style="--d:1">${esc(p.nombre)}</h2>
-          ${p.marca ? `<p class="de rev" style="--d:1">de ${esc(p.marca)}</p>` : ""}
-          <p class="relato rev" style="--d:2">${esc(c.relato)}</p>
-          ${Array.isArray(f.notas) && f.notas.length ? `<ul class="notas-lista rev" style="--d:3" aria-label="Notas olfativas">${f.notas.slice(0, 5).map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
-          <p class="fila-datos rev" style="--d:4">${f.longevidad ? `<span>Dura <b>${esc(f.longevidad)}</b></span>` : ""}${f.estela ? `<span>Estela <b>${esc(f.estela)}</b></span>` : ""}${f.dia != null && f.noche != null ? `<span><b>${deDia ? f.dia : f.noche}%</b> ${deDia ? "de día" : "de noche"}</span>` : ""}</p>
-          <div class="pie-capitulo rev" style="--d:5">
-            <span class="precio-grande">${pr.desde ? "Desde " : ""}${pesos(pr.ahora)}${pr.oferta ? `<s>${pesos(pr.antes)}</s>` : ""}</span>
-            <button class="boton" type="button" data-ficha="${esc(p.codigo)}">Ver ficha <span class="flecha"></span></button>
-          </div>
-        </div>
-      </article>`;
-    }).join("");
-    observar();
+  /* Pie: el número de WhatsApp de Ajustes, como enlace directo */
+  function pintarPie() {
+    const n = String(estado.whatsapp || "").replace(/\D/g, "");
+    if (!n) return;
+    const a = $("#pie-whatsapp");
+    a.textContent = n.length === 13 && n.startsWith("549")
+      ? `+54 9 ${n.slice(3, 7)} ${n.slice(7, 9)}-${n.slice(9)}` : "+" + n;
+    a.href = "https://wa.me/" + n;
+    a.target = "_blank"; a.rel = "noopener";
   }
 
   function pintarEsqueleto() {
@@ -206,7 +184,7 @@
     });
     if (cats.length > 1) cats.forEach((c) => lista.push([c, cuenta[c]]));
     $("#chips").innerHTML = lista.map(([c, n, t]) =>
-      `<button class="chip" type="button" role="tab" data-cat="${esc(c)}" aria-selected="${c === estado.categoria}">${esc(t || c)}<small>${n}</small></button>`
+      `<button class="chip con-onda" type="button" role="tab" data-cat="${esc(c)}" aria-selected="${c === estado.categoria}"><span>${esc(t || c)}</span><small>${n}</small></button>`
     ).join("");
   }
 
@@ -240,17 +218,20 @@
     const t = tallasConStock(p).length ? tallasConStock(p) : tallasDe(p);
     const detalle = [p.concentracion, t.length ? t.join(" / ") + " ml" : (p.ml ? p.ml + " ml" : "")].filter(Boolean).join(" · ");
     const foto = p.foto
-      ? `<img src="${esc(fotoUrl(p.foto))}" alt="${esc(p.nombre)}" loading="lazy" width="800" height="1000">`
+      ? `<img src="${esc(fotoUrl(p.foto))}" alt="" loading="lazy" width="800" height="1000">`
       : `<span class="sin-foto">${esc(p.marca || p.nombre)}</span>`;
     const sello = p.agotado ? `<span class="sello sello-claro">Sin stock</span>`
       : pr.oferta ? `<span class="sello">−${Math.round(p.oferta_porcentaje || (1 - pr.ahora / pr.antes) * 100)}%</span>` : "";
-    return `<button class="tarjeta rev${p.agotado ? " agotado" : ""}" type="button" data-codigo="${esc(p.codigo)}" style="--d:${i % 4}">
-      <span class="nicho">${foto}${sello}${p.agotado ? "" : `<span class="mas" aria-hidden="true">+</span>`}</span>
-      <span class="tarjeta-marca">${esc(p.marca || p.categoria)}</span>
-      <span class="tarjeta-nombre">${esc(p.nombre)}</span>
-      ${detalle ? `<span class="tarjeta-detalle">${esc(detalle)}</span>` : ""}
-      <span class="precio">${pr.desde ? "<small>Desde</small>" : ""}${pesos(pr.ahora)}${pr.oferta ? `<s>${pesos(pr.antes)}</s>` : ""}</span>
-    </button>`;
+    return `<article class="tarjeta rev${p.agotado ? " agotado" : ""}" style="--d:${i % 2}">
+      <button class="tarjeta-ver" type="button" data-codigo="${esc(p.codigo)}" aria-label="Ver ${esc(p.nombre)}${p.marca ? " de " + esc(p.marca) : ""}">
+        <span class="vitrina-foto">${foto}${sello}</span>
+        <span class="tarjeta-marca">${esc(p.marca || p.categoria)}</span>
+        <span class="tarjeta-nombre">${esc(p.nombre)}</span>
+        ${detalle ? `<span class="tarjeta-detalle">${esc(detalle)}</span>` : ""}
+        <span class="precio">${pr.desde ? "<small>Desde</small>" : ""}${pesos(pr.ahora)}${pr.oferta ? `<s>${pesos(pr.antes)}</s>` : ""}</span>
+      </button>
+      ${p.agotado ? "" : `<button class="mas con-onda" type="button" data-sumar="${esc(p.codigo)}" aria-label="Agregar ${esc(p.nombre)} al pedido"><span aria-hidden="true">+</span></button>`}
+    </article>`;
   }
 
   function pintarGrilla() {
@@ -307,7 +288,7 @@
     const sub = [p.concentracion, p.genero, p.familia, t.length <= 1 ? ((t[0] || p.ml) ? (t[0] || p.ml) + " ml" : "") : ""].filter(Boolean).join(" · ");
     const fotosFicha = [...new Set([p.foto, ...Object.values(p.fotos_tallas || {})].filter(Boolean))];
     $("#ficha").innerHTML = `
-      <div class="nicho ficha-foto">${fotosFicha.length ? fotosFicha.map((f) => `<img src="${esc(fotoUrl(f))}" data-foto="${esc(f)}" alt="${esc(p.nombre)}" width="800" height="1000" decoding="sync"${f === fotoDe(p, ml) ? "" : " hidden"}>`).join("") : `<span class="sin-foto">${esc(p.marca || "")}</span>`}</div>
+      <div class="vitrina-foto ficha-foto">${fotosFicha.length ? fotosFicha.map((f) => `<img src="${esc(fotoUrl(f))}" data-foto="${esc(f)}" alt="${esc(p.nombre)}" width="800" height="1000" decoding="sync"${f === fotoDe(p, ml) ? "" : " hidden"}>`).join("") : `<span class="sin-foto">${esc(p.marca || "")}</span>`}</div>
       <div>
         <p class="rotulo"><b>${esc(p.marca || p.categoria)}</b></p>
         <h3 id="ficha-nombre">${esc(p.nombre)}</h3>
@@ -323,10 +304,10 @@
               : `<label class="talla"><input type="radio" name="talla" value="${esc(m)}" ${m === ml ? "checked" : ""}><span>${esc(m)} ml</span></label>`).join("")}</fieldset>` : ""}
           <p class="ficha-precio">${pesos(pr.ahora)}${pr.oferta ? `<s>${pesos(pr.antes)}</s>` : ""}</p>
           ${p.agotado
-            ? `<button class="boton boton-ancho" type="button" disabled>Sin stock</button>`
+            ? `<button class="boton boton-borde boton-ancho" type="button" disabled>Sin stock</button>`
             : `<div class="ficha-acciones">
                 <div class="cantidad"><button type="button" data-cant="-1" aria-label="Uno menos">−</button><output aria-live="polite">${cant}</output><button type="button" data-cant="1" aria-label="Uno más">+</button></div>
-                <button class="boton" type="button" id="agregar">Agregar · ${pesos(pr.ahora * cant)}</button>
+                <button class="boton con-onda" type="button" id="agregar">Agregar · ${pesos(pr.ahora * cant)}</button>
               </div>`}
         </div>
       </div>`;
@@ -374,17 +355,41 @@
   /* ---------- carrito ---------- */
   const claveItem = (codigo, ml) => (ml ? codigo + "@" + ml : codigo);
 
-  function agregar() {
-    const { p, ml, cant } = fichaActual;
+  /* Suma al carrito respetando el stock (lo que ya está en el pedido cuenta).
+     Devuelve true si pudo sumar. */
+  function sumarAlCarrito(p, ml, cant) {
     const k = claveItem(p.codigo, ml);
     const ya = estado.carrito.find((i) => i.k === k);
+    const tope = stockDe(p, ml);
+    const enPedido = ya ? ya.cant : 0;
+    if (tope != null && enPedido + cant > tope) {
+      toast(enPedido >= tope
+        ? (tope === 1 ? `${p.nombre}: queda 1 sola unidad y ya está en tu pedido` : `${p.nombre}: ya tenés en tu pedido las ${tope} unidades que quedan`)
+        : `${p.nombre}: quedan ${tope} unidades`);
+      return false;
+    }
     if (ya) ya.cant = Math.min(99, ya.cant + cant);
     else estado.carrito.push({ k, codigo: p.codigo, ml, cant });
     guardarLocal("bs-carrito", estado.carrito);
     pintarCarrito();
-    cerrarCapas();
-    toast(`${p.nombre} se sumó a tu pedido`);
+    toast(`${p.nombre}${ml ? " " + ml + " ml" : ""} se sumó a tu pedido ✦`);
     const c = $("#contador"); c.classList.remove("salto"); void c.offsetWidth; c.classList.add("salto");
+    return true;
+  }
+
+  function agregar() {
+    const { p, ml, cant } = fichaActual;
+    if (sumarAlCarrito(p, ml, cant)) cerrarCapas();
+  }
+
+  /* Botón "+" de la tarjeta: suma uno directo. Si el perfume tiene varios
+     tamaños, abre la ficha para elegir primero. */
+  function sumarRapido(codigo, boton) {
+    const p = estado.productos.find((x) => x.codigo === codigo);
+    if (!p || p.agotado) return;
+    if (tallasDe(p).length > 1) { abrirFicha(codigo); return; }
+    const ml = tallasConStock(p)[0] || tallasDe(p)[0] || null;
+    if (sumarAlCarrito(p, ml, 1)) { boton.classList.remove("listo"); void boton.offsetWidth; boton.classList.add("listo"); }
   }
 
   function lineasCarrito() {
@@ -408,7 +413,7 @@
     $("#enviar-pedido").disabled = !lineas.length;
     $("#carrito-lista").innerHTML = lineas.length ? lineas.map((l) => `
       <div class="linea">
-        <div class="nicho linea-foto">${fotoDe(l.p, l.ml) ? `<img src="${esc(fotoUrl(fotoDe(l.p, l.ml)))}" alt="">` : ""}</div>
+        <div class="vitrina-foto linea-foto">${fotoDe(l.p, l.ml) ? `<img src="${esc(fotoUrl(fotoDe(l.p, l.ml)))}" alt="">` : ""}</div>
         <div>
           <p class="linea-nombre">${esc(l.p.nombre)}</p>
           <span class="linea-detalle">${esc([l.p.marca, l.ml ? l.ml + " ml" : (l.p.ml ? l.p.ml + " ml" : "")].filter(Boolean).join(" · "))}${l.pr.oferta ? " · oferta" : ""}</span>
@@ -523,6 +528,7 @@
     const panel = location.hash === "#panel";
     $("#vista-tienda").hidden = panel;
     $("#vista-panel").hidden = !panel;
+    document.body.classList.toggle("modo-panel", panel);
     if (panel && window.BS_PANEL) window.BS_PANEL.mostrar();
   }
 
@@ -530,9 +536,9 @@
   document.addEventListener("click", (e) => {
     const chip = e.target.closest("#chips .chip[data-cat]");
     if (chip) { estado.categoria = chip.dataset.cat; estado.mostrar = 12; pintarChips(); pintarGrilla(); return; }
-    const ver = e.target.closest("[data-ficha]");
-    if (ver) { abrirFicha(ver.dataset.ficha); return; }
-    const tarjeta = e.target.closest(".tarjeta[data-codigo], .resultado[data-codigo]");
+    const sumar = e.target.closest("[data-sumar]");
+    if (sumar) { sumarRapido(sumar.dataset.sumar, sumar); return; }
+    const tarjeta = e.target.closest(".tarjeta-ver[data-codigo], .resultado[data-codigo]");
     if (tarjeta) { abrirFicha(tarjeta.dataset.codigo); return; }
     if (e.target.closest("[data-cerrar]") || e.target.classList.contains("capa")) { cerrarCapas(); return; }
     const c = e.target.closest("[data-cant]");
@@ -573,16 +579,6 @@
   function observar() {
     $$(".rev:not(.ya)").forEach((el) => (ojo ? ojo.observe(el) : el.classList.add("ya")));
   }
-  let pintando = false;
-  window.addEventListener("scroll", () => {
-    if (pintando) return; pintando = true;
-    requestAnimationFrame(() => {
-      const h = document.documentElement;
-      $("#progreso").style.transform = `scaleX(${Math.min(1, h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight))})`;
-      pintando = false;
-    });
-  }, { passive: true });
-
   let tBuscar;
   $("#buscar").addEventListener("input", (e) => {
     clearTimeout(tBuscar);
@@ -598,6 +594,69 @@
   $("#pedido-nombre").value = leerLocal("bs-nombre", "");
   $("#pedido-nombre").addEventListener("change", (e) => guardarLocal("bs-nombre", e.target.value.trim()));
   window.addEventListener("hashchange", rutear);
+
+  $("#ver-ofertas").addEventListener("click", () => {
+    estado.categoria = "Ofertas"; estado.mostrar = 12; pintarChips(); pintarGrilla();
+    $("#tienda").scrollIntoView({ behavior: sinMovimiento ? "auto" : "smooth" });
+  });
+
+  /* =========================================================
+     EFECTOS DE TEMPORADA
+     ========================================================= */
+  /* Partículas doradas: copos de luz, estrellas y rombos repartidos al azar.
+     El movimiento lo hace el CSS (sección 2 de estilos.css). */
+  (function particulas() {
+    const azar = (a, b) => a + Math.random() * (b - a);
+    const tipos = [["copo", 14, 5, 15], ["estrella", 10, 8, 15], ["rombo", 4, 7, 10]];
+    let html = "";
+    tipos.forEach(([clase, cantidad, min, max]) => {
+      for (let i = 0; i < cantidad; i++) {
+        const t = azar(16, 32);
+        html += `<span class="${clase}" style="--x:${azar(0, 100).toFixed(1)}%;--s:${azar(min, max).toFixed(1)}px;--t:${t.toFixed(1)}s;--r:${(-azar(0, t)).toFixed(1)}s;--dx:${azar(-44, 44).toFixed(0)}px;--o:${azar(.35, .9).toFixed(2)}"></span>`;
+      }
+    });
+    $("#brillos").innerHTML = html;
+  })();
+
+  /* Ondas doradas detrás de la oveja: tres líneas que corren sin cortes */
+  (function olas() {
+    const linea = (amp, fase, y) => {
+      let d = "";
+      for (let x = 0; x <= 1600; x += 20) d += (x ? " L" : "M") + x + "," + (y + amp * Math.sin((x / 400) * Math.PI * 2 + fase)).toFixed(1);
+      return d;
+    };
+    $("#olas").innerHTML = `<svg viewBox="0 0 1600 200" preserveAspectRatio="none">
+      <path d="${linea(26, 0, 70)}" stroke="rgba(242,216,154,.55)" stroke-width="1.4"/>
+      <path d="${linea(34, 1.3, 105)}" stroke="rgba(212,175,55,.38)" stroke-width="1.1"/>
+      <path d="${linea(20, 2.6, 140)}" stroke="rgba(255,190,140,.28)" stroke-width="1"/></svg>`;
+  })();
+
+  /* Onda de luz dorada que nace donde tocás (botones y filtros con "con-onda") */
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest(".con-onda");
+    if (!b || sinMovimiento) return;
+    const r = b.getBoundingClientRect(), s = Math.max(r.width, r.height) * 2.4;
+    const o = document.createElement("span");
+    o.className = "onda";
+    o.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`;
+    b.appendChild(o);
+    o.addEventListener("animationend", () => o.remove());
+  });
+
+  /* Cuenta regresiva real: hasta la medianoche del 24; después, a Año
+     Nuevo; en enero se oculta sola. */
+  function cuentaRegresiva() {
+    const caja = $("#regresiva");
+    const ahora = new Date(), anio = ahora.getFullYear();
+    if (ahora.getMonth() === 0) { caja.hidden = true; return; }
+    let meta = new Date(anio, 11, 25), para = "para Navidad";
+    if (ahora >= meta) { meta = new Date(anio + 1, 0, 1); para = "para Año Nuevo"; }
+    const ms = meta - ahora, dias = Math.floor(ms / 864e5), hs = Math.floor((ms % 864e5) / 36e5), min = Math.floor((ms % 36e5) / 6e4);
+    $("#regresiva-texto").textContent = dias > 0 ? `Faltan ${dias} ${dias === 1 ? "día" : "días"} • ${hs} hs` : `Faltan ${hs} hs • ${min} min`;
+    $("#regresiva-para").textContent = para;
+  }
+  cuentaRegresiva();
+  setInterval(cuentaRegresiva, 30000);
 
   // para el panel
   window.BS_TIENDA = { recargar: cargar, fotoUrl, pesos, esc };

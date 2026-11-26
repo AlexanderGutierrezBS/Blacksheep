@@ -3,25 +3,27 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>BLACKSHEEP</title>
-<meta name="description" content="Perfumes árabes, de diseñador y de nicho. 100% originales. Santa Rosa, La Pampa.">
-<meta name="theme-color" content="#0c0b0a">
+<title>BLACK SHEEP · Navidad con actitud</title>
+<meta name="description" content="Perfumes árabes, de diseñador y de nicho. 100% originales, con stock en Santa Rosa, La Pampa.">
+<meta name="theme-color" content="#0b0102">
 <link rel="icon" href="assets/logo.webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bodoni+Moda:ital,opsz,wght@1,6..96,400..600&family=Instrument+Sans:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="estilos.css?v=7">
+<link rel="preload" as="image" href="assets/oveja-navidad.webp">
+<link rel="stylesheet" href="estilos.css?v=8">
 </head>
 <body>
 
-<div class="progreso" id="progreso" aria-hidden="true"></div>
+<!-- Partículas doradas del fondo (las reparte app.js) -->
+<div class="brillos" id="brillos" aria-hidden="true"></div>
 
-<!-- ================= CABECERA (anuncios + barra) ================= -->
+<!-- ================= CABECERA: cinta animada + barra ================= -->
 <header class="cabecera" id="barra">
-  <div class="anuncios" aria-label="Anuncios">
-    <div class="anuncios-pista" id="anuncios-pista">
-      <span>100% originales</span><span>Árabes · Diseñador · Nicho</span><span>Pedidos por WhatsApp</span><span>Santa Rosa · La Pampa</span>
-      <span>100% originales</span><span>Árabes · Diseñador · Nicho</span><span>Pedidos por WhatsApp</span><span>Santa Rosa · La Pampa</span>
+  <div class="cinta-anuncios" aria-label="Anuncios">
+    <div class="pista" id="anuncios-pista">
+      <span>Black Sheep Holidays</span><span>Envíos gratis</span><span>Regalá perfumes</span><span>Stock en Santa Rosa</span>
+      <span>Black Sheep Holidays</span><span>Envíos gratis</span><span>Regalá perfumes</span><span>Stock en Santa Rosa</span>
     </div>
   </div>
   <div class="barra envoltura">
@@ -29,8 +31,8 @@
       <a href="#tienda" class="barra-link">Colección</a>
       <button class="barra-link solo-ancho" id="abrir-buscar" type="button">Buscar</button>
     </nav>
-    <a href="#inicio" class="barra-logo" aria-label="BLACKSHEEP, ir al inicio">
-      <img src="assets/wordmark-claro.webp" alt="BLACK SHEEP" width="1223" height="138">
+    <a href="#inicio" class="barra-logo" aria-label="BLACK SHEEP, ir al inicio">
+      <img src="assets/wordmark-oro.webp" alt="BLACK SHEEP" width="520" height="59">
     </a>
     <button class="barra-link barra-carrito" id="abrir-carrito" type="button">Carrito <span id="contador" class="contador vacio">0</span></button>
   </div>
@@ -38,95 +40,95 @@
 
 <main id="vista-tienda">
 
-  <!-- ================= BIENVENIDA ================= -->
+  <!-- ================= PORTADA: la oveja con gorro ================= -->
   <section class="hero" id="inicio">
     <div class="envoltura hero-in">
-      <div>
-        <p class="rotulo"><b>Perfumería</b> · Santa Rosa, La Pampa</p>
-        <h1 aria-label="Perfumes para salirse del rebaño">
-          <span><i>Perfumes</i></span><span><i>para salirse</i></span><span><i>del rebaño</i></span>
-        </h1>
-        <p class="hero-bajada">Fragancias árabes, de diseñador y de nicho. Originales, elegidas una por una y listas para entregar.</p>
+      <p class="pastilla"><i>✦</i> Black Sheep Holidays · 2026</p>
+      <h1 class="titulo-hero" aria-label="Navidad con actitud">
+        <span class="l1"><i>Navidad con</i></span>
+        <span class="l2"><span class="cinta"><b class="oro">Actitud</b></span></span>
+        <span class="chispa" style="--x:4%;--y:58%;--s:20px;--t:2.8s" aria-hidden="true"></span>
+        <span class="chispa" style="--x:78%;--y:46%;--s:22px;--t:3.2s;--r:-1.2s" aria-hidden="true"></span>
+        <span class="chispa" style="--x:84%;--y:-4%;--s:14px;--t:2.4s;--r:-.6s" aria-hidden="true"></span>
+      </h1>
+      <div class="escena">
+        <div class="aura" aria-hidden="true"></div>
+        <div class="olas" aria-hidden="true"><div class="olas-pista" id="olas"></div></div>
+        <div class="orbita atras" style="--cy:19%;--w:104%;--rot:-12deg;--k:.3;--v:9s" aria-hidden="true"><i class="aro"></i><i class="estela"></i><i class="punto"></i></div>
+        <div class="orbita atras" style="--cy:66%;--w:128%;--rot:9deg;--k:.24;--v:13s;--dir:reverse" aria-hidden="true"><i class="aro"></i><i class="estela"></i><i class="punto"></i></div>
+        <img class="oveja" src="assets/oveja-navidad.webp" alt="La oveja negra de BLACK SHEEP con gorro navideño, anteojos de aviador, cadena de oro y campera de cuero" width="1092" height="1525" fetchpriority="high">
+        <div class="lente izq" aria-hidden="true"></div><div class="lente der" aria-hidden="true"></div>
+        <div class="orbita adelante" style="--cy:19%;--w:104%;--rot:-12deg;--k:.3;--v:9s" aria-hidden="true"><i class="aro"></i><i class="estela"></i><i class="punto"></i></div>
+        <div class="orbita adelante" style="--cy:66%;--w:128%;--rot:9deg;--k:.24;--v:13s;--dir:reverse" aria-hidden="true"><i class="aro"></i><i class="estela"></i><i class="punto"></i></div>
+        <span class="chispa" style="--x:8%;--y:30%;--s:18px;--t:3s;--r:-.4s" aria-hidden="true"></span>
+        <span class="chispa" style="--x:86%;--y:8%;--s:22px;--t:2.6s;--r:-1.8s" aria-hidden="true"></span>
+        <span class="chispa" style="--x:78%;--y:56%;--s:16px;--t:2.2s;--r:-.9s" aria-hidden="true"></span>
       </div>
-      <div class="hero-foto">
-        <div class="arco"><img src="assets/oveja-retrato.webp" alt="La oveja negra de BLACKSHEEP con anteojos de sol y campera de cuero" width="912" height="526"></div>
-        <div class="sello-giro" aria-hidden="true">
-          <svg viewBox="0 0 100 100"><defs><path id="circulo" d="M50,50 m-39,0 a39,39 0 1,1 78,0 a39,39 0 1,1 -78,0"/></defs><text><textPath href="#circulo" textLength="238" lengthAdjust="spacing">Black Sheep · Originales · Santa Rosa ·</textPath></text></svg>
-          <b>bs</b>
-        </div>
+      <h2 class="sub-hero">Regalos que <em class="oro">no tiene</em> todo el mundo</h2>
+      <p class="bajada">Perfumes árabes, de diseñador y de nicho. 100% originales, con stock en Santa Rosa.</p>
+      <div class="acciones">
+        <a class="boton boton-rojo con-onda" href="#tienda"><span>Ver colección</span></a>
+        <!-- solo aparece cuando hay alguna oferta activa (se activa desde el panel) -->
+        <button class="boton boton-borde con-onda" type="button" id="ver-ofertas" hidden><span>Ofertas</span></button>
       </div>
-      <a class="descubrir" href="#recorrido"><i></i>Deslizá para descubrir</a>
     </div>
   </section>
-
-  <!-- ================= MANIFIESTO ================= -->
-  <section class="manifiesto">
-    <div class="envoltura manifiesto-in">
-      <p class="frase rev">No vendemos lo que usa todo el mundo. Vendemos lo que <em>te van a preguntar</em> qué es.</p>
-      <ul class="cifras rev" style="--d:1">
-        <li><b id="dato-cantidad">–</b><span>fragancias en stock</span></li>
-        <li><b id="dato-casas">–</b><span>casas perfumistas</span></li>
-        <li><b>100%</b><span>originales</span></li>
-      </ul>
-    </div>
-  </section>
-
-  <!-- ================= RECORRIDO (se arma solo con los perfumes elegidos en app.js) ================= -->
-  <section class="envoltura capitulos" id="recorrido" aria-label="Recorrido por la colección"></section>
 
   <!-- ================= COLECCIÓN ================= -->
-  <section class="envoltura tienda" id="tienda">
-    <div class="tienda-cabeza">
-      <p class="rotulo rev"><b>La colección</b> · <span id="cuenta">Cargando…</span></p>
-      <h2 class="rev" style="--d:1">Todo lo que hay <em>en la vitrina</em></h2>
-    </div>
-
-    <div class="filtros rev" style="--d:2">
-      <div class="chips" id="chips" role="tablist" aria-label="Filtrar la colección"></div>
-      <div class="filtros-fila">
-        <label class="campo-buscar" for="buscar">
-          <span class="sr">Buscar perfume o marca</span>
-          <input id="buscar" type="search" placeholder="Buscar perfume o marca" autocomplete="off">
-        </label>
-        <label class="campo-orden" for="orden">
-          <span class="sr">Ordenar</span>
-          <select id="orden">
-            <option value="destacados">Destacados</option>
-            <option value="menor">Menor precio</option>
-            <option value="mayor">Mayor precio</option>
-            <option value="az">A → Z</option>
-          </select>
-        </label>
+  <section class="tienda" id="tienda">
+    <div class="envoltura">
+      <div class="tienda-cabeza">
+        <p class="rotulo rev"><b>La colección</b> · <span id="cuenta">Cargando…</span></p>
+        <h2 class="rev" style="--d:1">La vitrina de las <em class="oro">fiestas</em></h2>
       </div>
+      <div class="filtros rev" style="--d:2">
+        <div class="chips" id="chips" role="tablist" aria-label="Filtrar la colección"></div>
+        <div class="filtros-fila">
+          <label class="campo-buscar" for="buscar">
+            <span class="sr">Buscar perfume o marca</span>
+            <input id="buscar" type="search" placeholder="Buscar perfume o marca" autocomplete="off">
+          </label>
+          <label class="campo-orden" for="orden">
+            <span class="sr">Ordenar</span>
+            <select id="orden">
+              <option value="destacados">Destacados</option>
+              <option value="menor">Menor precio</option>
+              <option value="mayor">Mayor precio</option>
+              <option value="az">A → Z</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="grilla" id="grilla" aria-live="polite"></div>
+      <div class="ver-mas-caja"><button class="boton boton-borde con-onda" id="ver-mas" type="button" hidden><span>Ver más</span></button></div>
     </div>
-
-    <div class="grilla" id="grilla" aria-live="polite"></div>
-    <div class="ver-mas-caja"><button class="boton boton-borde" id="ver-mas" type="button" hidden>Ver más <span class="flecha"></span></button></div>
   </section>
 
-  <!-- ================= LA CASA ================= -->
-  <section class="casa" id="nosotros">
-    <div class="envoltura casa-in">
-      <div class="arco rev"><img src="assets/chopp.webp" alt="Chopp, el bull terrier blanco de la casa" width="880" height="971" loading="lazy"></div>
-      <div>
-        <p class="rotulo rev"><b>La casa</b> · quiénes somos</p>
-        <h2 class="rev" style="--d:1">Una oveja negra y un perro blanco</h2>
-        <p class="rev" style="--d:2">Blacksheep es un emprendimiento de Santa Rosa. Cada perfume de esta página <strong>está en stock acá</strong>, no en un depósito a mil kilómetros.</p>
-        <p class="rev" style="--d:3">Chopp supervisa cada pedido. No distingue un extrait de un eau de parfum, pero se toma el trabajo muy en serio.</p>
-        <p class="rev" style="--d:4"><a class="boton boton-borde" href="#tienda">Ver la colección <span class="flecha"></span></a></p>
+  <!-- ================= CIERRE CON CHOPP ================= -->
+  <section class="fiesta" id="fiesta">
+    <div class="envoltura">
+      <h2 class="fiesta-titulo rev"><span class="oro">Fiestas con estilo</span><span class="sep" aria-hidden="true">✦</span><span class="marca">Black Sheep</span></h2>
+      <div class="chopp-escena rev" style="--d:1">
+        <div class="chopp-aura" aria-hidden="true"></div>
+        <img src="assets/chopp-sillon.webp" alt="Chopp, el bull terrier blanco de la casa, con gorro navideño, recostado en un sillón negro" width="1200" height="571" loading="lazy">
+        <span class="chispa" style="--x:30%;--y:8%;--s:18px;--t:2.8s" aria-hidden="true"></span>
+        <span class="chispa" style="--x:88%;--y:20%;--s:14px;--t:2.3s;--r:-1s" aria-hidden="true"></span>
       </div>
+      <p class="fiesta-texto rev" style="--d:2">Chopp ya eligió su lugar en el sillón. A vos te toca elegir el regalo.</p>
+      <div class="rev" style="--d:3"><span class="pulso"><a class="boton con-onda" href="#tienda"><span>Entrar al catálogo ✦</span></a></span></div>
+      <p class="regresiva rev" style="--d:4" id="regresiva"><b id="regresiva-texto">–</b><span id="regresiva-para">para Navidad</span></p>
     </div>
   </section>
 
   <!-- ================= PIE ================= -->
   <footer class="pie">
     <div class="envoltura pie-in">
-      <img src="assets/logo-claro.webp" alt="Logo BLACKSHEEP" class="pie-logo" width="630" height="700" loading="lazy">
+      <img src="assets/logo-oro.webp" alt="Logo BLACK SHEEP" class="pie-logo" width="360" height="400" loading="lazy">
+      <a class="pie-handle oro" id="link-ig" href="https://instagram.com/_blacksheep.sr" target="_blank" rel="noopener">@_blacksheep.sr</a>
       <dl>
-        <div><dt>Pedidos</dt><dd>Por WhatsApp</dd></div>
-        <div><dt>Instagram</dt><dd><a id="link-ig" href="#" target="_blank" rel="noopener">@_blacksheep.sr</a></dd></div>
+        <div><dt>Pedidos por WhatsApp</dt><dd><a id="pie-whatsapp" href="#tienda">Armá tu pedido acá</a></dd></div>
       </dl>
-      <p class="pie-texto">Santa Rosa · La Pampa · Argentina</p>
+      <p class="pie-chico">Santa Rosa · La Pampa · <em>Felices fiestas, rebaño</em></p>
       <a href="#panel" class="pie-panel" aria-label="Entrar al panel de administración"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Panel</a>
     </div>
   </footer>
@@ -135,7 +137,7 @@
 <!-- ================= FICHA DE PRODUCTO ================= -->
 <div class="capa" id="capa-ficha" hidden>
   <div class="hoja hoja-ficha" role="dialog" aria-modal="true" aria-labelledby="ficha-nombre">
-    <div class="hoja-cabeza"><p class="rotulo">Ficha</p><button class="cerrar" type="button" data-cerrar aria-label="Cerrar">Cerrar</button></div>
+    <div class="hoja-cabeza"><p class="rotulo"><b>Ficha</b></p><button class="cerrar" type="button" data-cerrar aria-label="Cerrar">Cerrar</button></div>
     <div class="ficha" id="ficha"></div>
   </div>
 </div>
@@ -156,9 +158,9 @@
       </label>
       <label for="pedido-nota" class="campo">
         <span>Nota (opcional)</span>
-        <textarea id="pedido-nota" rows="2" maxlength="500" placeholder="Ej.: retiro el sábado"></textarea>
+        <textarea id="pedido-nota" rows="2" maxlength="500" placeholder="Ej.: es para regalo, retiro el sábado"></textarea>
       </label>
-      <button type="submit" class="boton boton-ancho" id="enviar-pedido">Enviar pedido por WhatsApp</button>
+      <button type="submit" class="boton boton-ancho con-onda" id="enviar-pedido">Enviar pedido por WhatsApp</button>
       <p class="aviso-chico" id="aviso-pedido" role="status"></p>
     </form>
   </aside>
@@ -182,7 +184,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=7"></script>
-<script src="panel.js?v=7"></script>
+<script src="app.js?v=8"></script>
+<script src="panel.js?v=8"></script>
 </body>
 </html>
