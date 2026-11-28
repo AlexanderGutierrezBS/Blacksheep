@@ -28,7 +28,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Bodoni+Moda:ital,opsz,wght@1,6..96,400..600&family=Instrument+Sans:wght@400;500;600&display=swap">
 <link rel="preload" as="image" href="assets/oveja-navidad.webp">
-<link rel="stylesheet" href="estilos.css?v=8">
+<link rel="stylesheet" href="estilos.css?v=9">
 </head>
 <body>
 
@@ -168,18 +168,38 @@
     </div>
     <div class="carrito-lista" id="carrito-lista"></div>
     <form class="carrito-pie" id="form-pedido">
-      <div class="total"><span>Total</span><b id="carrito-total">$0</b></div>
+      <div class="total"><span id="total-rotulo">Total</span><b id="carrito-total">$0</b></div>
+      <div class="total-tarjeta" id="carrito-tarjeta" hidden></div>
       <label for="pedido-nombre" class="campo">
         <span>Tu nombre</span>
         <input id="pedido-nombre" type="text" maxlength="80" autocomplete="name" required>
+      </label>
+      <label for="pedido-telefono" class="campo" id="campo-telefono" hidden>
+        <span>Tu WhatsApp (para coordinar la entrega)</span>
+        <input id="pedido-telefono" type="tel" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="Ej.: 2954 123456">
       </label>
       <label for="pedido-nota" class="campo">
         <span>Nota (opcional)</span>
         <textarea id="pedido-nota" rows="2" maxlength="500" placeholder="Ej.: es para regalo, retiro el sábado"></textarea>
       </label>
       <button type="submit" class="boton boton-ancho con-onda" id="enviar-pedido">Enviar pedido por WhatsApp</button>
+      <div id="bloque-mp" hidden>
+        <button type="button" class="boton boton-rojo boton-ancho con-onda" id="pagar-mp">Pagar con Mercado Pago</button>
+        <p class="aviso-chico">Por WhatsApp pagás en efectivo o por transferencia. Con Mercado Pago pagás con tarjeta y en cuotas, en la página segura de Mercado Pago.</p>
+      </div>
       <p class="aviso-chico" id="aviso-pedido" role="status"></p>
     </form>
+  </aside>
+</div>
+
+<!-- ================= VUELTA DE MERCADO PAGO ================= -->
+<div class="capa" id="capa-pago" hidden>
+  <aside class="hoja hoja-pago" role="dialog" aria-modal="true" aria-labelledby="pago-titulo">
+    <div class="hoja-cabeza">
+      <h2 id="pago-titulo" class="titulo-hoja">Tu pago</h2>
+      <button class="cerrar" type="button" data-cerrar aria-label="Cerrar">Cerrar</button>
+    </div>
+    <div id="pago-cuerpo" class="pago-cuerpo" role="status"></div>
   </aside>
 </div>
 
@@ -201,7 +221,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="config.js"></script>
-<script src="app.js?v=8"></script>
-<script src="panel.js?v=8"></script>
+<script src="app.js?v=9"></script>
+<script src="panel.js?v=9"></script>
 </body>
 </html>

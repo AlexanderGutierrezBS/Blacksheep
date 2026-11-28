@@ -305,6 +305,26 @@ main, .cabecera { position: relative; z-index: 1; }
 .tarjeta .tarjeta-nombre { margin-top: 6px; padding: 0 4px; }
 .tarjeta .tarjeta-detalle { margin-top: 5px; padding: 0 4px; }
 .tarjeta .precio { align-items: center; min-height: 40px; margin-top: 6px; padding: 0 50px 0 4px; }
+/* precio con tarjeta (Mercado Pago): chico, debajo del de efectivo */
+.pago-medio { display: block; font: 500 10px/1.3 var(--f-texto); letter-spacing: .14em; text-transform: uppercase; color: var(--tenue); }
+.pago-cuotas { display: block; margin-top: 4px; font: 400 12px/1.35 var(--f-texto); color: var(--champagne); opacity: .82; font-variant-numeric: tabular-nums; }
+.tarjeta .pago-medio, .tarjeta .pago-cuotas { padding: 0 4px; }
+.tarjeta .pago-medio { margin-top: 3px; font-size: 9.5px; letter-spacing: .08em; }
+.tarjeta .pago-cuotas { font-size: 11.5px; }
+.con-cuotas .tarjeta .precio { min-height: 0; margin-top: 8px; padding-right: 4px; }
+.con-cuotas .tarjeta-ver { padding-bottom: 62px; }
+.ficha-cuotas { margin: -8px 0 18px; }
+.ficha-cuotas .pago-cuotas { font-size: 14px; }
+.total-tarjeta { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 10px; margin-top: -6px; padding-top: 10px; border-top: 1px dashed rgba(212, 175, 55, .25); font-variant-numeric: tabular-nums; }
+.total-tarjeta span { font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--tenue); }
+.total-tarjeta b { font: 600 15px/1.2 var(--f-texto); color: var(--champagne); }
+.total-tarjeta small { grid-column: 2; justify-self: end; font-size: 12px; color: var(--tenue); }
+#bloque-mp { display: grid; gap: 8px; }
+#bloque-mp[hidden] { display: none; }
+.pago-cuerpo { display: grid; gap: 14px; padding-top: 16px; color: var(--crema); }
+.pago-cuerpo p { margin: 0; line-height: 1.5; }
+.pago-sello { font-size: 40px; color: var(--oro); line-height: 1; }
+.pago-titulo { margin: 0; font: 400 2rem/1 var(--f-titulo); text-transform: uppercase; color: var(--champagne); }
 /* botón dorado "+" para sumar al carrito */
 .mas { position: absolute; right: 10px; bottom: 14px; z-index: 3; overflow: hidden; isolation: isolate; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
   background: var(--metal); background-size: 200% 100%; color: var(--negro); font: 500 23px/1 var(--f-texto); box-shadow: 0 8px 22px -8px rgba(212, 175, 55, .85); transition: transform .35s var(--rebote); }
@@ -494,3 +514,8 @@ main, .cabecera { position: relative; z-index: 1; }
   .brillos span { opacity: .5; }
   html { scroll-behavior: auto; }
 }
+/* panel: cómo se pagó cada pedido */
+.pago-etiqueta { margin: 0; justify-self: start; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--borde); color: var(--tenue); }
+.pago-ok { color: var(--champagne); border-color: rgba(212, 175, 55, .7); background: rgba(212, 175, 55, .12); }
+.pago-alerta { color: var(--champagne); border-color: var(--oro); background: rgba(179, 12, 18, .35); text-transform: none; letter-spacing: 0; font-size: 13px; }
+.pedido-sin-pagar { opacity: .55; }

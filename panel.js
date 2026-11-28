@@ -123,27 +123,46 @@
   /* ---------- PEDIDOS ---------- */
   const ESTADOS = [["nuevo", "Nuevo"], ["confirmado", "Confirmado"], ["entregado", "Entregado"], ["cancelado", "Cancelado"]];
 
+  const ESTADO_PAGO = {
+    aprobado: ["Pagado con Mercado Pago", "ok"], pendiente: ["Pago sin terminar", "gris"], rechazado: ["Pago rechazado", "gris"],
+    cancelado: ["Pago cancelado", "gris"], devuelto: ["Pago devuelto", "alerta"], contracargo: ["Contracargo: revisá Mercado Pago", "alerta"],
+    monto_distinto: ["Pagó un monto distinto: revisá Mercado Pago", "alerta"]
+  };
+  function etiquetaPago(p) {
+    if (p.medio_pago !== "mercadopago") return `<p class="pago-etiqueta">WhatsApp · efectivo o transferencia</p>`;
+    const [t, tono] = ESTADO_PAGO[p.pago_estado] || ["Pago sin terminar", "gris"];
+    return `<p class="pago-etiqueta pago-${tono}">${t}${p.pago_estado === "aprobado" && p.cuotas > 1 ? ` · ${p.cuotas} cuotas` : ""}${p.modo_pago === "prueba" ? " · PRUEBA" : ""}</p>
+      ${p.falta_stock ? `<p class="pago-etiqueta pago-alerta">Ojo: se pagó pero no alcanzaba el stock. Ofrecele otro perfume o devolvé el pago.</p>` : ""}`;
+  }
+  // Teléfono para wa.me: si no trae código de país, se agrega el de Argentina (54 9)
+  const waNumero = (t) => { const d = String(t).replace(/\D/g, ""); return d.startsWith("54") ? d : "549" + d.replace(/^0/, ""); };
+
   async function verPedidos(c) {
     const pedidos = await api("pedidos?select=*&order=creado.desc&limit=200");
     const inicioMes = new Date(); inicioMes.setDate(1); inicioMes.setHours(0, 0, 0, 0);
-    const delMes = pedidos.filter((p) => new Date(p.creado) >= inicioMes && p.estado !== "cancelado");
-    const vendidos = delMes.filter((p) => p.estado === "confirmado" || p.estado === "entregado");
+    // Pedidos de Mercado Pago que nunca se pagaron no cuentan (el cliente abandonó el pago)
+    const sinPagar = (p) => p.medio_pago === "mercadopago" && p.pago_estado !== "aprobado";
+    const validos = pedidos.filter((p) => !sinPagar(p));
+    const delMes = validos.filter((p) => new Date(p.creado) >= inicioMes && p.estado !== "cancelado");
+    const vendidos = delMes.filter((p) => p.estado === "confirmado" || p.estado === "entregado" || p.medio_pago === "mercadopago");
     c.innerHTML = `
       <div class="resumen-num">
-        <div><span>Nuevos sin confirmar</span><b>${pedidos.filter((p) => p.estado === "nuevo").length}</b></div>
+        <div><span>Nuevos sin confirmar</span><b>${validos.filter((p) => p.estado === "nuevo").length}</b></div>
         <div><span>Pedidos este mes</span><b>${delMes.length}</b></div>
         <div><span>Vendido este mes</span><b>${pesos(vendidos.reduce((s, p) => s + Number(p.total), 0))}</b></div>
       </div>
       ${pedidos.length ? pedidos.map((p) => `
-        <article class="pedido">
+        <article class="pedido${sinPagar(p) ? " pedido-sin-pagar" : ""}">
           <div class="pedido-cabeza">
             <b>#${p.numero}</b>
             <span class="tarjeta-detalle">${new Date(p.creado).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}</span>
           </div>
+          ${etiquetaPago(p)}
           <div class="pedido-cabeza">
             <span>${esc(p.cliente || "Sin nombre")} · ${p.unidades} u.</span>
-            <span class="precio">${pesos(p.total)}</span>
+            <span class="precio">${p.medio_pago === "mercadopago" && p.total_tarjeta ? pesos(p.total_tarjeta) : pesos(p.total)}</span>
           </div>
+          ${p.telefono ? `<p class="tarjeta-detalle">WhatsApp: <a href="https://wa.me/${esc(waNumero(p.telefono))}" target="_blank" rel="noopener">${esc(p.telefono)}</a></p>` : ""}
           <ul class="pedido-items">${(p.items || []).map((it) =>
             `<li>${it.cantidad} × ${esc(it.nombre)}${it.ml ? " " + esc(it.ml) + " ml" : ""} — ${pesos(it.subtotal)}${it.en_oferta ? " (oferta)" : ""}</li>`).join("")}</ul>
           ${p.nota ? `<p class="tarjeta-detalle">Nota: ${esc(p.nota)}</p>` : ""}
@@ -423,7 +442,9 @@
         </div>
         <button class="boton boton-ancho" type="submit">Guardar y recalcular</button>
         <p class="aviso-chico" role="status"></p>
-      </form>`;
+      </form>
+      <div id="caja-mp"></div>`;
+    verCuotas($("#caja-mp"));
     $("#form-formula").addEventListener("submit", async (e) => {
       e.preventDefault();
       const aviso = e.target.querySelector(".aviso-chico");
@@ -442,6 +463,68 @@
         toast("Precios recalculados");
         T().recargar();
         verFormula(c);
+      } catch (err) { aviso.textContent = "No se pudo guardar: " + err.message; }
+    });
+  }
+
+  /* ---------- CUOTAS CON MERCADO PAGO ----------
+     El precio con tarjeta = precio de efectivo + todo lo que cobra Mercado Pago
+     (comisión + costo de las cuotas sin interés + IVA + colchón), redondeado
+     para arriba. Así, vendas como vendas, te queda lo mismo o un poco más. */
+  const COMISION_MP = { 0: 6.29, 10: 4.39, 18: 3.39, 35: 1.49 };
+  const COSTO_CUOTAS_MP = { 1: 0, 3: 10.49, 6: 18.69, 12: 32.29 };
+  const MODOS_MP = [["apagado", "Apagado: nadie ve las cuotas"], ["prueba", "Prueba: solo en tu teléfono"], ["real", "Activo: todos los clientes"]];
+  async function verCuotas(c) {
+    const aj = await api("ajustes?select=clave,valor&clave=like.mp_*");
+    const v = (k, d) => { const x = aj.find((a) => a.clave === k); return x ? x.valor : d; };
+    c.innerHTML = `
+      <form class="panel-caja" id="form-mp">
+        <h2>Cuotas con Mercado Pago</h2>
+        <p>El precio grande de la tienda es el de efectivo o transferencia. Debajo, más chico, se muestra el precio con tarjeta en cuotas, que ya incluye todo lo que cobra Mercado Pago.</p>
+        <label class="campo" for="mp-modo"><span>Quién lo ve</span>
+          <select id="mp-modo">${MODOS_MP.map(([k, t]) => `<option value="${k}" ${k === v("mp_modo", "apagado") ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <div class="fila-campos">
+          <label class="campo" for="mp-cuotas"><span>Cuotas sin interés</span>
+            <select id="mp-cuotas">${Object.keys(COSTO_CUOTAS_MP).map((k) => `<option value="${k}" ${k === v("mp_cuotas", "3") ? "selected" : ""}>${k === "1" ? "1 pago" : k + " cuotas"}</option>`).join("")}</select></label>
+          <label class="campo" for="mp-plazo"><span>Cobrás a los</span>
+            <select id="mp-plazo">${Object.keys(COMISION_MP).map((k) => `<option value="${k}" ${k === v("mp_plazo", "18") ? "selected" : ""}>${k === "0" ? "Al instante" : k + " días"}</option>`).join("")}</select></label>
+        </div>
+        <div class="fila-campos">
+          <label class="campo" for="mp-comision"><span>Comisión %</span><input id="mp-comision" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(v("mp_comision", "3.39"))}"></label>
+          <label class="campo" for="mp-costo"><span>Costo de las cuotas %</span><input id="mp-costo" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(v("mp_costo_cuotas", "10.49"))}"></label>
+          <label class="campo" for="mp-iva"><span>IVA sobre cargos %</span><input id="mp-iva" type="number" inputmode="decimal" min="0" step="0.5" value="${esc(v("mp_iva", "21"))}"></label>
+          <label class="campo" for="mp-colchon"><span>Colchón por retenciones %</span><input id="mp-colchon" type="number" inputmode="decimal" min="0" step="0.5" value="${esc(v("mp_colchon", "0"))}"></label>
+        </div>
+        <p id="mp-ejemplo"></p>
+        <p class="aviso-chico">Al cambiar las cuotas o el plazo se cargan solas las tarifas de Mercado Pago (revisadas el 15/11/2026). Si Mercado Pago las cambia, corregí los números a mano. Para ver las cuotas en tu teléfono en modo prueba, abrí la tienda una vez con <b>?probar=mp</b> al final del link.</p>
+        <button class="boton boton-ancho" type="submit">Guardar</button>
+        <p class="aviso-chico" role="status"></p>
+      </form>`;
+    const num = (id) => Number($(id).value) || 0;
+    const ejemplo = () => {
+      const tasa = ((num("#mp-comision") + num("#mp-costo")) * (1 + num("#mp-iva") / 100) + num("#mp-colchon")) / 100;
+      const cu = Number($("#mp-cuotas").value);
+      const t = Math.ceil(60000 / (1 - tasa) / 1000 - 1e-9) * 1000;
+      const neto = t * (1 - tasa);
+      $("#mp-ejemplo").innerHTML = tasa >= 0.9 ? "Revisá los porcentajes." :
+        `Mercado Pago se queda con el <b style="color:var(--tinta)">${(tasa * 100).toLocaleString("es-AR", { maximumFractionDigits: 2 })}%</b>. Ejemplo: un perfume de ${pesos(60000)} sale <b style="color:var(--tinta)">${pesos(t)}</b> con tarjeta${cu > 1 ? ` (${cu} cuotas de ${pesos(t / cu)})` : ""} y te quedan ${pesos(neto)}.`;
+    };
+    $("#mp-cuotas").addEventListener("change", (e) => { $("#mp-costo").value = COSTO_CUOTAS_MP[e.target.value]; ejemplo(); });
+    $("#mp-plazo").addEventListener("change", (e) => { $("#mp-comision").value = COMISION_MP[e.target.value]; ejemplo(); });
+    c.querySelectorAll("input").forEach((i) => i.addEventListener("input", ejemplo));
+    ejemplo();
+    $("#form-mp").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const aviso = e.target.querySelector(".aviso-chico[role=status]");
+      const tasa = ((num("#mp-comision") + num("#mp-costo")) * (1 + num("#mp-iva") / 100) + num("#mp-colchon")) / 100;
+      if (!(tasa >= 0 && tasa < 0.9)) { aviso.textContent = "Revisá los porcentajes."; return; }
+      const ahora = new Date().toISOString();
+      const filas = [["mp_modo", $("#mp-modo").value], ["mp_cuotas", $("#mp-cuotas").value], ["mp_plazo", $("#mp-plazo").value],
+        ["mp_comision", num("#mp-comision")], ["mp_costo_cuotas", num("#mp-costo")], ["mp_iva", num("#mp-iva")], ["mp_colchon", num("#mp-colchon")]]
+        .map(([clave, valor]) => ({ clave, valor: String(valor), actualizado: ahora }));
+      try {
+        await api("ajustes?on_conflict=clave", { method: "POST", headers: { Prefer: "resolution=merge-duplicates" }, body: JSON.stringify(filas) });
+        toast("Cuotas guardadas"); T().recargar(); verCuotas(c);
       } catch (err) { aviso.textContent = "No se pudo guardar: " + err.message; }
     });
   }

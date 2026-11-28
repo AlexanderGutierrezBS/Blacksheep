@@ -92,6 +92,38 @@
     return t.length === 1 ? precioDe(p, t[0]) : precioDe(p);
   }
 
+  /* ---------- Mercado Pago: precio con tarjeta en cuotas ----------
+     Los porcentajes se cargan en el panel (Fórmula). La cuenta es la misma
+     que hace la base al cobrar, así que lo que se muestra es lo que se cobra.
+     Modo "prueba": solo lo ve quien entra una vez con ?probar=mp
+     (y se apaga con ?probar=no). Modo "real": lo ven todos. */
+  const mp = { activo: false, modo: "apagado", cuotas: 3, tasa: 0, red: 1000 };
+  (function marcaPrueba() {
+    const q = new URLSearchParams(location.search).get("probar");
+    if (q === "mp") guardarLocal("bs-probar-mp", true);
+    if (q === "no") { try { localStorage.removeItem("bs-probar-mp"); } catch (e) { /* nada */ } }
+  })();
+  function cargarMp(aj) {
+    const v = (k, d) => { const x = aj.find((a) => a.clave === k); return x ? x.valor : d; };
+    const n = (k, d) => Number(v(k, d)) || 0;
+    mp.modo = v("mp_modo", "apagado");
+    mp.cuotas = Math.max(1, n("mp_cuotas", 1));
+    mp.tasa = ((n("mp_comision", 0) + n("mp_costo_cuotas", 0)) * (1 + n("mp_iva", 0) / 100) + n("mp_colchon", 0)) / 100;
+    mp.red = Math.max(1, n("mp_redondeo", 1000));
+    mp.activo = mp.tasa < 0.9 && (mp.modo === "real" || (mp.modo === "prueba" && leerLocal("bs-probar-mp", false) === true));
+    document.body.classList.toggle("con-cuotas", mp.activo);
+  }
+  const conTarjeta = (contado) => Math.ceil(contado / (1 - mp.tasa) / mp.red - 1e-9) * mp.red;
+  const pesosCuota = (n) => "$" + n.toLocaleString("es-AR", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+  function textoCuotas(contado) {
+    const t = conTarjeta(contado);
+    return mp.cuotas > 1
+      ? `o ${mp.cuotas} cuotas de ${pesosCuota(Math.round(t / mp.cuotas * 100) / 100)} (${pesos(t)})`
+      : `o con tarjeta ${pesos(t)}`;
+  }
+  const bloqueCuotas = (contado, clase = "") => mp.activo
+    ? `<span class="pago-medio ${clase}">efectivo / transferencia</span><span class="pago-cuotas ${clase}">${textoCuotas(contado)}</span>` : "";
+
   /* ---------- estado ---------- */
   const estado = {
     productos: [],
@@ -130,6 +162,7 @@
         estado.productos = todos;
         const aj = await api("ajustes?select=clave,valor");
         estado.whatsapp = (aj.find((a) => a.clave === "whatsapp") || {}).valor || "";
+        cargarMp(aj);
       }
       pintarChips();
       pintarGrilla();
@@ -229,6 +262,7 @@
         <span class="tarjeta-nombre">${esc(p.nombre)}</span>
         ${detalle ? `<span class="tarjeta-detalle">${esc(detalle)}</span>` : ""}
         <span class="precio">${pr.desde ? "<small>Desde</small>" : ""}${pesos(pr.ahora)}${pr.oferta ? `<s>${pesos(pr.antes)}</s>` : ""}</span>
+        ${p.agotado ? "" : bloqueCuotas(pr.ahora)}
       </button>
       ${p.agotado ? "" : `<button class="mas con-onda" type="button" data-sumar="${esc(p.codigo)}" aria-label="Agregar ${esc(p.nombre)} al pedido"><span aria-hidden="true">+</span></button>`}
     </article>`;
@@ -273,6 +307,8 @@
     document.querySelectorAll("#ficha .ficha-foto img").forEach((img) => { img.hidden = img.dataset.foto !== f; });
     const precio = $("#ficha .ficha-precio");
     if (precio) precio.innerHTML = `${pesos(pr.ahora)}${pr.oferta ? `<s>${pesos(pr.antes)}</s>` : ""}`;
+    const cuotas = $("#ficha .ficha-cuotas");
+    if (cuotas) cuotas.innerHTML = bloqueCuotas(pr.ahora);
     const salida = $("#ficha .cantidad output");
     if (salida) salida.textContent = cant;
     const boton = $("#agregar");
@@ -303,6 +339,7 @@
               ? `<label class="talla talla-agotada"><input type="radio" name="talla" value="${esc(m)}" disabled><span>${esc(m)} ml <small>Sin stock</small></span></label>`
               : `<label class="talla"><input type="radio" name="talla" value="${esc(m)}" ${m === ml ? "checked" : ""}><span>${esc(m)} ml</span></label>`).join("")}</fieldset>` : ""}
           <p class="ficha-precio">${pesos(pr.ahora)}${pr.oferta ? `<s>${pesos(pr.antes)}</s>` : ""}</p>
+          ${mp.activo && !p.agotado ? `<p class="ficha-cuotas">${bloqueCuotas(pr.ahora)}</p>` : ""}
           ${p.agotado
             ? `<button class="boton boton-borde boton-ancho" type="button" disabled>Sin stock</button>`
             : `<div class="ficha-acciones">
@@ -411,6 +448,20 @@
     c.textContent = unidades; c.classList.toggle("vacio", !unidades);
     $("#carrito-total").textContent = pesos(total);
     $("#enviar-pedido").disabled = !lineas.length;
+    // Pago con tarjeta: el total con tarjeta es la suma de cada perfume con tarjeta
+    const totalTarjeta = lineas.reduce((s, l) => s + conTarjeta(l.pr.ahora) * l.cant, 0);
+    $("#carrito-tarjeta").hidden = !mp.activo || !lineas.length;
+    $("#bloque-mp").hidden = !mp.activo;
+    $("#campo-telefono").hidden = !mp.activo;
+    $("#total-rotulo").textContent = mp.activo ? "Efectivo / transferencia" : "Total";
+    if (mp.activo && lineas.length) {
+      $("#carrito-tarjeta").innerHTML = mp.cuotas > 1
+        ? `<span>Con tarjeta</span><b>${mp.cuotas} cuotas de ${pesosCuota(Math.round(totalTarjeta / mp.cuotas * 100) / 100)}</b><small>Total ${pesos(totalTarjeta)}</small>`
+        : `<span>Con tarjeta</span><b>${pesos(totalTarjeta)}</b>`;
+      $("#pagar-mp").textContent = mp.cuotas > 1 ? `Pagar en ${mp.cuotas} cuotas` : "Pagar con tarjeta";
+    }
+    $("#pagar-mp").disabled = !lineas.length;
+    if (!$("#enviar-pedido").dataset.ocupado) $("#enviar-pedido").textContent = textoBotonWa();
     $("#carrito-lista").innerHTML = lineas.length ? lineas.map((l) => `
       <div class="linea">
         <div class="vitrina-foto linea-foto">${fotoDe(l.p, l.ml) ? `<img src="${esc(fotoUrl(fotoDe(l.p, l.ml)))}" alt="">` : ""}</div>
@@ -445,7 +496,7 @@
       "",
       ...lineas,
       "",
-      `Total: ${pesos(res.total)}`,
+      `Total: ${pesos(res.total)}${mp.activo ? " (efectivo o transferencia)" : ""}`,
       nota ? `Nota: ${nota}` : ""
     ].filter((x, i, a) => !(x === "" && a[i - 1] === "")).join("\n").trim();
   }
@@ -488,7 +539,89 @@
         ? "Uno de los productos se quedó sin stock o cambió. Actualizá la página y revisá el carrito."
         : "No se pudo registrar el pedido. Revisá tu conexión y probá de nuevo.";
     } finally {
-      boton.disabled = !lineasCarrito().length; boton.textContent = "Enviar pedido por WhatsApp";
+      boton.disabled = !lineasCarrito().length; boton.textContent = textoBotonWa();
+    }
+  }
+  const textoBotonWa = () => (mp.activo ? "Pedir por WhatsApp" : "Enviar pedido por WhatsApp");
+
+  /* ---------- pago con Mercado Pago ----------
+     El servidor arma el pedido con los precios de la base y devuelve el link
+     de pago. El stock se descuenta solo cuando Mercado Pago aprueba el pago. */
+  const FUNCIONES = () => CFG.supabaseUrl + "/functions/v1/";
+  async function pagarMp() {
+    const nombre = $("#pedido-nombre").value.trim();
+    const telefono = $("#pedido-telefono").value.trim();
+    const nota = $("#pedido-nota").value.trim();
+    const aviso = $("#aviso-pedido");
+    const lineas = lineasCarrito();
+    if (!lineas.length || !mp.activo) return;
+    if (!nombre) { aviso.textContent = "Escribí tu nombre para saber de quién es el pedido."; $("#pedido-nombre").focus(); return; }
+    if (telefono.replace(/\D/g, "").length < 8) { aviso.textContent = "Dejanos tu WhatsApp para coordinar la entrega."; $("#pedido-telefono").focus(); return; }
+    const boton = $("#pagar-mp");
+    boton.disabled = true; boton.textContent = "Abriendo Mercado Pago…"; aviso.textContent = "";
+    try {
+      const r = await fetch(FUNCIONES() + "mp-pagar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: CFG.supabaseKey },
+        body: JSON.stringify({ items: lineas.map((l) => ({ codigo: l.codigo, ml: l.ml || null, cantidad: l.cant })), cliente: nombre, telefono, nota })
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.link) {
+        aviso.textContent = /stock|disponible|tamaño/i.test(j.detalle || j.error || "")
+          ? "Uno de los perfumes se quedó sin stock o cambió. Actualizá la página y revisá tu pedido."
+          : (j.error || "No se pudo abrir Mercado Pago. Probá de nuevo en un rato.");
+        boton.disabled = false; pintarCarrito();
+        return;
+      }
+      guardarLocal("bs-pago", { numero: j.numero, nombre, cuando: Date.now() });
+      location.href = j.link;
+    } catch (e) {
+      aviso.textContent = "No se pudo abrir Mercado Pago. Revisá tu conexión y probá de nuevo.";
+      boton.disabled = false; pintarCarrito();
+    }
+  }
+
+  /* Vuelta desde Mercado Pago: se confirma el estado con el servidor
+     (que le pregunta a Mercado Pago) y se muestra el resultado. */
+  async function volverDeMp() {
+    const q = new URLSearchParams(location.search);
+    const vuelta = q.get("pago");
+    if (!vuelta) return;
+    const pagoId = q.get("payment_id") || q.get("collection_id");
+    const numero = q.get("external_reference") || (leerLocal("bs-pago", {}) || {}).numero || "";
+    history.replaceState(null, "", location.pathname + location.hash);
+    const cuerpo = $("#pago-cuerpo");
+    cuerpo.innerHTML = `<p class="pago-estado">Confirmando tu pago…</p>`;
+    abrirCapa("#capa-pago");
+    let est = q.get("collection_status") || q.get("status") || (vuelta === "ok" ? "approved" : vuelta === "pendiente" ? "pending" : "rejected");
+    if (pagoId && /^\d+$/.test(pagoId)) {
+      try {
+        const r = await fetch(FUNCIONES() + "mp-aviso?payment_id=" + pagoId, { headers: { apikey: CFG.supabaseKey } });
+        const j = await r.json();
+        if (j && j.estado) est = j.estado;
+      } catch (e) { /* se queda con lo que dijo Mercado Pago en la vuelta */ }
+    }
+    const wa = String(estado.whatsapp || "").replace(/\D/g, "");
+    const n = numero ? ` #${esc(numero)}` : "";
+    if (est === "approved") {
+      estado.carrito = []; guardarLocal("bs-carrito", estado.carrito); pintarCarrito();
+      try { localStorage.removeItem("bs-pago"); } catch (e) { /* nada */ }
+      const msg = `¡Hola BLACKSHEEP! 🐑 Pagué con Mercado Pago el pedido${numero ? " #" + numero : ""}. ¿Coordinamos la entrega?`;
+      cuerpo.innerHTML = `
+        <p class="pago-sello">✦</p>
+        <h3 class="pago-titulo">¡Pago aprobado!</h3>
+        <p>Tu pedido${n} ya está pago. Te escribimos por WhatsApp para coordinar la entrega.</p>
+        ${wa ? `<a class="boton boton-ancho" href="https://wa.me/${wa}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">Avisar por WhatsApp</a>` : ""}`;
+      window.BS_TIENDA && window.BS_TIENDA.recargar && window.BS_TIENDA.recargar();
+    } else if (est === "pending" || est === "in_process") {
+      cuerpo.innerHTML = `
+        <h3 class="pago-titulo">Pago en revisión</h3>
+        <p>Mercado Pago está revisando tu pago${n}. Cuando se apruebe te avisamos. No hace falta que pagues de nuevo.</p>`;
+    } else {
+      cuerpo.innerHTML = `
+        <h3 class="pago-titulo">El pago no se completó</h3>
+        <p>No se cobró nada. Tu pedido sigue en el carrito: podés probar con otra tarjeta o pedirlo por WhatsApp y pagar en efectivo o por transferencia.</p>
+        <button class="boton boton-ancho" type="button" data-abrir-carrito>Volver a mi pedido</button>`;
     }
   }
 
@@ -590,6 +723,12 @@
   $("#abrir-buscar").addEventListener("click", () => abrirCapa("#capa-buscar"));
   $("#buscar-rapido").addEventListener("input", pintarResultados);
   $("#form-pedido").addEventListener("submit", enviarPedido);
+  $("#pagar-mp").addEventListener("click", pagarMp);
+  $("#pedido-telefono").value = leerLocal("bs-telefono", "");
+  $("#pedido-telefono").addEventListener("change", (e) => guardarLocal("bs-telefono", e.target.value.trim()));
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-abrir-carrito]")) { pintarCarrito(); abrirCapa("#capa-carrito"); }
+  });
   $("#link-ig").href = "https://instagram.com/" + (CFG.instagram || "_blacksheep.sr");
   $("#pedido-nombre").value = leerLocal("bs-nombre", "");
   $("#pedido-nombre").addEventListener("change", (e) => guardarLocal("bs-nombre", e.target.value.trim()));
@@ -663,5 +802,5 @@
 
   observar();
   rutear();
-  cargar();
+  cargar().then(volverDeMp);
 })();

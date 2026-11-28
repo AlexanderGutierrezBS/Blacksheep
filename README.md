@@ -33,3 +33,14 @@ La tienda usa el diseño **"Navidad con actitud"** (rojo, negro y dorado, con la
 - Las fotos de los perfumes son versiones sin fondo, con el mismo nombre más `-V` (por ejemplo `BS-AFNAN-9PM-V.webp`). Las originales siguen guardadas con su nombre de siempre.
 
 **Para volver al diseño anterior (boutique) en enero:** recuperar `index.html`, `estilos.css` y `app.js` de la versión `53ec958` ("Stock por tamaño y pestaña Stock en el panel"). Las fotos sin fondo también se ven bien en ese diseño.
+
+## Pago con tarjeta en cuotas (Mercado Pago)
+
+- El precio grande es el de efectivo o transferencia. Debajo, más chico: "o 3 cuotas de … (total)".
+- Precio con tarjeta = efectivo ÷ (1 − (comisión + costo de cuotas) × (1 + IVA) − colchón), redondeado para arriba a $1.000.
+  Lo calcula la base (`precio_tarjeta`), así que lo que se muestra es lo que se cobra.
+- Los porcentajes y el modo se cambian en el panel → Fórmula → "Cuotas con Mercado Pago".
+  - Apagado: nadie ve cuotas. Prueba: solo quien abre la tienda con `?probar=mp` (se apaga con `?probar=no`). Activo: todos.
+- Pago: función `mp-pagar` arma el pedido y el link de Checkout Pro. Función `mp-aviso` recibe el aviso de Mercado Pago,
+  le pregunta a Mercado Pago cómo quedó el pago y, si está aprobado, descuenta el stock una sola vez (`confirmar_pago_mp`).
+- Las claves de Mercado Pago están guardadas en la base, en un lugar que la página no puede leer (`privado.secretos`).
