@@ -209,6 +209,8 @@ main, .cabecera { position: relative; z-index: 1; }
 /* onda de luz que nace donde tocás */
 .onda { position: absolute; z-index: 1; border-radius: 50%; pointer-events: none; transform: scale(0); background: radial-gradient(circle, rgba(255, 236, 190, .6), rgba(212, 175, 55, .22) 42%, transparent 70%); animation: onda .75s ease-out forwards; }
 @keyframes onda { to { transform: scale(1); opacity: 0; } }
+/* la onda nunca ocupa lugar: sin esto, ".boton span" la volvía relativa y el botón se agrandaba al tocarlo */
+.con-onda > .onda { position: absolute; z-index: 1; }
 /* pulso del botón del cierre */
 .pulso { position: relative; display: inline-block; border-radius: 99px; }
 .pulso::before, .pulso::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 1.5px solid rgba(242, 216, 154, .75); pointer-events: none; animation: latido 2.4s ease-out infinite; }
